@@ -78,6 +78,16 @@ static Sfx SFX[SFX_COUNT];
 static int audioOk;
 
 #define B(x) {x, x##_end}
+static int mus_ok(Music m) { return m.ctxData && m.stream.buffer && m.frameCount > 0; }
+static void m_play(Music m) { if (mus_ok(m)) PlayMusicStream(m); }
+static void m_stop(Music m) { if (mus_ok(m)) StopMusicStream(m); }
+static void m_seek(Music m, float t) { if (mus_ok(m)) SeekMusicStream(m, t); }
+static void m_vol(Music m, float v) { if (mus_ok(m)) SetMusicVolume(m, v); }
+static void m_update(Music m) { if (mus_ok(m)) UpdateMusicStream(m); }
+static int m_playing(Music m) { return mus_ok(m) && IsMusicStreamPlaying(m); }
+static float m_len(Music m) { return mus_ok(m) ? GetMusicTimeLength(m) : 0; }
+static float m_pos(Music m) { return mus_ok(m) ? GetMusicTimePlayed(m) : 0; }
+
 static void sfx_load(int id, float vol, Blob b0, Blob b1, Blob b2) {
     Sfx *s = &SFX[id];
     Blob bs[3] = {b0, b1, b2};
@@ -85,9 +95,11 @@ static void sfx_load(int id, float vol, Blob b0, Blob b1, Blob b2) {
     for (int v = 0; v < 3; v++) {
         if (!bs[v].a) continue;
         Wave w = LoadWaveFromMemory(".ogg", bs[v].a, (int)(bs[v].b - bs[v].a));
-        if (!w.frameCount) continue;
-        s->base[s->nvar] = LoadSoundFromWave(w);
+        if (!w.frameCount || !w.data) continue;
+        Sound snd = LoadSoundFromWave(w);
         UnloadWave(w);
+        if (!snd.stream.buffer) continue;
+        s->base[s->nvar] = snd;
         for (int k = 0; k < NALIAS; k++) s->alias[s->nvar][k] = LoadSoundAlias(s->base[s->nvar]);
         s->nvar++;
     }
@@ -224,11 +236,11 @@ static int pick_peaceful(void) {
 }
 
 static void start_track(int k) {
-    if (curTrack >= 0 && TRACKS[curTrack].loaded) StopMusicStream(TRACKS[curTrack].m);
+    if (curTrack >= 0 && TRACKS[curTrack].loaded) m_stop(TRACKS[curTrack].m);
     track_load(k);
     curTrack = k;
-    SeekMusicStream(TRACKS[k].m, 0);
-    PlayMusicStream(TRACKS[k].m);
+    m_seek(TRACKS[k].m, 0);
+    m_play(TRACKS[k].m);
     curVol = 0;
     fadeDir = 1;
 }
@@ -240,17 +252,17 @@ void music_frame(float dt, int combat, int inGame) {
         if (curTrack != TK_TITLE) {
             if (curTrack >= 0 && curVol > 0.01f) {
                 curVol -= dt * 0.8f;
-                SetMusicVolume(TRACKS[curTrack].m, fmaxf(curVol, 0) * target);
-                UpdateMusicStream(TRACKS[curTrack].m);
+                m_vol(TRACKS[curTrack].m, fmaxf(curVol, 0) * target);
+                m_update(TRACKS[curTrack].m);
             } else start_track(TK_TITLE);
             playingCombat = 0;
         } else {
             curVol = fminf(1, curVol + dt * 0.5f);
-            SetMusicVolume(TRACKS[curTrack].m, curVol * target);
-            UpdateMusicStream(TRACKS[curTrack].m);
+            m_vol(TRACKS[curTrack].m, curVol * target);
+            m_update(TRACKS[curTrack].m);
         }
-        if (IsMusicStreamPlaying(ambRain)) StopMusicStream(ambRain);
-        if (IsMusicStreamPlaying(ambFire)) StopMusicStream(ambFire);
+        if (m_playing(ambRain)) m_stop(ambRain);
+        if (m_playing(ambFire)) m_stop(ambFire);
         return;
     }
     if (combat) combatHold = 12;
@@ -259,12 +271,12 @@ void music_frame(float dt, int combat, int inGame) {
     if (curTrack == TK_TITLE) {
         curVol -= dt * 0.7f;
         if (curVol <= 0) {
-            StopMusicStream(TRACKS[TK_TITLE].m);
+            m_stop(TRACKS[TK_TITLE].m);
             curTrack = -1;
             gapT = 3;
         } else {
-            SetMusicVolume(TRACKS[TK_TITLE].m, curVol * target);
-            UpdateMusicStream(TRACKS[TK_TITLE].m);
+            m_vol(TRACKS[TK_TITLE].m, curVol * target);
+            m_update(TRACKS[TK_TITLE].m);
         }
     } else if (wantCombat && !playingCombat) {
         if (curTrack >= 0 && curVol > 0.02f) curVol -= dt * 1.5f;
@@ -282,7 +294,7 @@ void music_frame(float dt, int combat, int inGame) {
     } else if (!wantCombat && playingCombat) {
         curVol -= dt * 0.35f;
         if (curVol <= 0) {
-            if (curTrack >= 0) StopMusicStream(TRACKS[curTrack].m);
+            if (curTrack >= 0) m_stop(TRACKS[curTrack].m);
             curTrack = -1;
             playingCombat = 0;
             gapT = rnd_range(8, 20);
@@ -296,16 +308,16 @@ void music_frame(float dt, int combat, int inGame) {
         }
     } else {
         Track *t = &TRACKS[curTrack];
-        float len = GetMusicTimeLength(t->m), pos = GetMusicTimePlayed(t->m);
-        if (!playingCombat && (pos >= len - 0.3f || !IsMusicStreamPlaying(t->m))) {
-            StopMusicStream(t->m);
+        float len = m_len(t->m), pos = m_pos(t->m);
+        if (!playingCombat && (pos >= len - 0.3f || !m_playing(t->m))) {
+            m_stop(t->m);
             curTrack = -1;
             gapT = rnd_range(25, 70);
         } else if (fadeDir > 0) curVol = fminf(1, curVol + dt * (playingCombat ? 1.2f : 0.4f));
     }
     if (curTrack >= 0) {
-        SetMusicVolume(TRACKS[curTrack].m, clampf(curVol, 0, 1) * target * (playingCombat ? 0.9f : 0.75f));
-        UpdateMusicStream(TRACKS[curTrack].m);
+        m_vol(TRACKS[curTrack].m, clampf(curVol, 0, 1) * target * (playingCombat ? 0.9f : 0.75f));
+        m_update(TRACKS[curTrack].m);
     }
     float rw = 0;
     if (G->weather == WX_RAIN) rw = 0.55f;
@@ -326,15 +338,15 @@ void music_frame(float dt, int combat, int inGame) {
     fireVol += (fw - fireVol) * clampf(dt * 2, 0, 1);
     float amb = SV.volSfx * SV.volMaster;
     if (rainVol > 0.01f) {
-        if (!IsMusicStreamPlaying(ambRain)) PlayMusicStream(ambRain);
-        SetMusicVolume(ambRain, rainVol * amb);
-        UpdateMusicStream(ambRain);
-    } else if (IsMusicStreamPlaying(ambRain)) StopMusicStream(ambRain);
+        if (!m_playing(ambRain)) m_play(ambRain);
+        m_vol(ambRain, rainVol * amb);
+        m_update(ambRain);
+    } else if (m_playing(ambRain)) m_stop(ambRain);
     if (fireVol > 0.01f) {
-        if (!IsMusicStreamPlaying(ambFire)) PlayMusicStream(ambFire);
-        SetMusicVolume(ambFire, fireVol * amb);
-        UpdateMusicStream(ambFire);
-    } else if (IsMusicStreamPlaying(ambFire)) StopMusicStream(ambFire);
+        if (!m_playing(ambFire)) m_play(ambFire);
+        m_vol(ambFire, fireVol * amb);
+        m_update(ambFire);
+    } else if (m_playing(ambFire)) m_stop(ambFire);
 }
 
 void audio_frame(float dt) { (void)dt; }

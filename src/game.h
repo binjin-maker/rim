@@ -10,7 +10,7 @@
 #include "atlas.h"
 
 #define GAME_NAME "FARSTEAD"
-#define GAME_VERSION "1.0.1"
+#define GAME_VERSION "1.0.2"
 #define REPO_RAW "https://raw.githubusercontent.com/binjin-maker/rim/main/"
 #define EXE_ASSET "Farstead.ex_"
 #define SAVE_MAGIC 0x46535431u
