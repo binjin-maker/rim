@@ -20,7 +20,7 @@ static void refresh_caches(void) {
         if (G->plant[t] && (G->plantFlags[t] & (PF_CUT | PF_HARVEST))) cutTiles[nCut++] = t;
         if (G->filthAmt[t] && (G->area[t] & AREA_HOME)) filthTiles[nFilth++] = t;
         if (G->fbDef[t] || G->conduit[t] >= 2) floorTiles[nFloorBp++] = t;
-        if (((G->area[t] & AREA_ROOF) && !G->roof[t] && !G->rock[t] && !map_is_wall(t)) || ((G->area[t] & AREA_NOROOF) && G->roof[t] == ROOF_BUILT)) roofTiles[nRoof++] = t;
+        if (((G->area[t] & AREA_ROOF) && !G->roof[t] && !G->rock[t] && !map_is_wall(t) && map_roof_supported(t)) || ((G->area[t] & AREA_NOROOF) && G->roof[t] == ROOF_BUILT)) roofTiles[nRoof++] = t;
     }
     int hi = 0;
     for (int i = 0; i < MAXITEM; i++)
@@ -839,7 +839,7 @@ static void bill_complete(Pawn *p, int bench, Bill *L) {
             if (type == ING_CORPSE) {
                 Pawn *dead = &G->pawns[it->corpse];
                 const SpeciesDef *S = &SPECIES[dead->species];
-                cnt = (int)(S->meat * (it->rot > 2.5f * TICKS_DAY ? 0.3f : 1.0f) * clampf(0.75f + p->skill[SK_COOKING] * 0.02f, 0.75f, 1.1f));
+                cnt = (int)(S->meat * (1 - it->quality / 100.0f) * (it->rot > 2.5f * TICKS_DAY ? 0.3f : 1.0f) * clampf(0.75f + p->skill[SK_COOKING] * 0.02f, 0.75f, 1.1f));
                 extraDef = S->leather == ST_WOOL ? IT_WOOL : IT_LEATHER;
                 extraCnt = (int)(S->size * 28 + 4);
                 dead->used = 0;
@@ -1654,7 +1654,7 @@ int work_job_tick(Pawn *p) {
     }
     case JB_ROOF: {
         int t = j->tileA;
-        if (j->extra == 0 && G->roof[t]) return 0;
+        if (j->extra == 0 && (G->roof[t] || !map_roof_supported(t))) return 0;
         if (j->extra == 1 && G->roof[t] != ROOF_BUILT) return 0;
         if (j->stage == 0) {
             r = go(p, t, 1);

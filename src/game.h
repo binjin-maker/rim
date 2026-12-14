@@ -10,7 +10,7 @@
 #include "atlas.h"
 
 #define GAME_NAME "FARSTEAD"
-#define GAME_VERSION "1.0.0"
+#define GAME_VERSION "1.0.1"
 #define REPO_RAW "https://raw.githubusercontent.com/binjin-maker/rim/main/"
 #define EXE_ASSET "Farstead.ex_"
 #define SAVE_MAGIC 0x46535431u
@@ -472,6 +472,7 @@ const char *room_role_name(int role);
 const char *room_imp_name(float imp);
 void map_spawn_initial(void);
 void map_roof_collapse_check(int t);
+int map_roof_supported(int t);
 void map_after_load(void);
 void map_spawn_wildlife(int count);
 extern uint8_t PATHCOST[MAXT];
@@ -644,6 +645,7 @@ void render_bld_icon(int def, int stuff, Rectangle r);
 void mote_add(int kind, float x, float y, const char *text, Color c);
 void mote_tick(float dt);
 void render_unload(void);
+void render_settle(void);
 Color stuff_color(int st);
 Color item_tint(int def, int stuff);
 extern Shader TERRAIN_SHADER;

@@ -230,7 +230,7 @@ void map_update_rooms(void) {
         int id = nRooms++;
         Room *R = &ROOMS[id];
         memset(R, 0, sizeof *R);
-        int qh = 0, qt = 0, edge = 0, unroof = 0;
+        int qh = 0, qt = 0, edge = 0, unroof = 0, playerWall = 0;
         long sx = 0, sy = 0;
         queue[qt++] = s;
         G->roomOf[s] = (int16_t)id;
@@ -249,10 +249,22 @@ void map_update_rooms(void) {
                 int nx = x + DX8[k], ny = y + DY8[k];
                 if (!INB(nx, ny)) continue;
                 int n = IDX(nx, ny);
-                if (G->roomOf[n] >= 0 || is_room_sep(n)) continue;
+                if (is_room_sep(n)) {
+                    if (!playerWall && G->bldAt[n] && G->blds[G->bldAt[n] - 1].faction == FAC_PLAYER) playerWall = 1;
+                    continue;
+                }
+                if (G->roomOf[n] >= 0) continue;
                 G->roomOf[n] = (int16_t)id;
                 queue[qt++] = n;
             }
+        }
+        if (!edge && playerWall && qt <= 400) {
+            int added = 0;
+            for (int k = 0; k < qt; k++) {
+                int t = queue[k];
+                if (!G->roof[t] && !(G->area[t] & (AREA_ROOF | AREA_NOROOF))) { G->area[t] |= AREA_ROOF; added = 1; }
+            }
+            if (added) work_invalidate();
         }
         R->cells = qt;
         R->roofed = qt - unroof;
@@ -969,6 +981,16 @@ void map_mine_tile(int t, Pawn *byp) {
     for (int k = 0; k < 3; k++) mote_add(2, x + rndf(), y + rndf(), "", (Color){150, 140, 130, 200});
 }
 
+int map_roof_supported(int t) {
+    int x = TX(t), y = TY(t);
+    for (int sy = -6; sy <= 6; sy++)
+        for (int sx = -6; sx <= 6; sx++) {
+            int ax = x + sx, ay = y + sy;
+            if (INB(ax, ay) && map_is_wall(IDX(ax, ay))) return 1;
+        }
+    return 0;
+}
+
 void map_roof_collapse_check(int t0) {
     int x0 = TX(t0), y0 = TY(t0);
     for (int dy = -7; dy <= 7; dy++)
@@ -977,14 +999,7 @@ void map_roof_collapse_check(int t0) {
             if (!INB(x, y)) continue;
             int t = IDX(x, y);
             if (G->roof[t] != ROOF_BUILT && G->roof[t] != ROOF_THIN) continue;
-            int supported = 0;
-            for (int sy = -6; sy <= 6 && !supported; sy++)
-                for (int sx = -6; sx <= 6; sx++) {
-                    int ax = x + sx, ay = y + sy;
-                    if (!INB(ax, ay)) continue;
-                    if (map_is_wall(IDX(ax, ay))) { supported = 1; break; }
-                }
-            if (!supported) {
+            if (!map_roof_supported(t)) {
                 int thin = G->roof[t] == ROOF_THIN;
                 G->roof[t] = ROOF_NONE;
                 roomsDirty = 1;

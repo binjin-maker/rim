@@ -188,8 +188,9 @@ static Color letter_color(const Letter *L) {
 static void letters_draw(float bottom) {
     float lw = S(46), lh = S(32), gap = S(6);
     float x = SW - lw - S(8), y = bottom - lh;
-    int shown = 0;
-    for (int i = G->nletters - 1; i >= 0 && shown < 12; i--) {
+    int shown = 0, maxShown = (int)((bottom - S(120)) / (lh + gap));
+    if (maxShown > 12) maxShown = 12;
+    for (int i = G->nletters - 1; i >= 0 && shown < maxShown; i--) {
         Letter *L = &G->letters[i];
         if (!L->used || L->read >= 2) continue;
         Rectangle r = {x, y, lw, lh};
@@ -323,9 +324,8 @@ void hud_draw(float dt, Camera2D *cam) {
     colonist_bar();
     time_panel();
     float bottom = SH - S(34) - S(84) - S(14);
-    int na = alerts_count();
     alerts_draw(bottom);
-    letters_draw(bottom - na * S(24) - S(10));
+    letters_draw(bottom - alerts_count() * S(24) - S(10));
     messages_draw(S(170), S(10), dt);
     int anySel = nSelPawns || selItem >= 0 || selBld >= 0 || selZone >= 0 || selPlant >= 0;
     if (toolMode == TOOL_NONE && !anySel && openTab == TAB_NONE) tile_readout(*cam);

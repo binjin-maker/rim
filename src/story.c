@@ -726,7 +726,7 @@ void story_tick(void) {
             if (q->used && !q->dead && q->kind == KND_ANIMAL && q->faction == FAC_WILD) wild++;
         }
         int want = G->W * G->H / 1400 + 8;
-        if (wild < want * 0.75f && G->W > 0) map_spawn_wildlife(1 + rndi(2));
+        if (wild < want * 0.85f && G->W > 0) map_spawn_wildlife(1 + rndi(2));
     }
     G->threatTimer -= 60;
     G->miscTimer -= 60;

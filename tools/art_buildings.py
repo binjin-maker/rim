@@ -279,7 +279,7 @@ def bench(kind):
     if kind == 'research_hitech':
         H = 128
     s, c = surf(W, H)
-    rnd = random.Random(hash(kind) & 0xfff)
+    rnd = random.Random(shash(kind) & 0xfff)
     if kind in ('stove_fueled', 'stove_electric', 'smithy'):
         base = (112, 116, 122) if kind != 'smithy' else (96, 96, 100)
         box(c, 4, 4, W - 8, H - 8, base, 4, 2, face=8)

@@ -486,7 +486,7 @@ def fx(kind, k=0):
         return s
     if kind in ('blood', 'dirt', 'vomit', 'ash', 'rubble'):
         s, c = surf(64, 64)
-        rnd = random.Random(hash(kind) + k * 31)
+        rnd = random.Random(shash(kind) + k * 31)
         colr = {'blood': (140, 20, 20), 'dirt': (96, 74, 52), 'vomit': (150, 150, 70), 'ash': (60, 58, 56), 'rubble': (130, 126, 120)}[kind]
         n = 7 if kind != 'rubble' else 12
         for _ in range(n):

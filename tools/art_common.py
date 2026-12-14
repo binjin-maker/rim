@@ -1,3 +1,4 @@
+import zlib
 import math, random
 import numpy as np
 import cairocffi as cairo
@@ -158,3 +159,7 @@ def noise_dots(c, rnd, x, y, w, h, n, rgb, a, r0=0.6, r1=1.6, clip=None):
 
 def flip_h(img):
     return img[:, ::-1].copy()
+
+
+def shash(v):
+    return zlib.crc32(repr(v).encode()) & 0x7fffffff

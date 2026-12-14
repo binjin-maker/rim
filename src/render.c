@@ -309,7 +309,7 @@ void render_pawn(const Pawn *p, float x, float y, float scale, int dir, int port
         float s = S->scale * scale;
         if (p->age < 1) s *= 0.7f;
         if (!portrait) render_sprite(SP_fx_shadow, x, y + s * 0.3f, s * 0.6f, s * 0.22f, 0, (Color){255, 255, 255, 150}, 0);
-        render_sprite(S->spr + v, x, y - s * 0.05f, s, s, 0, tint, flip);
+        render_sprite(S->spr + v, x, y - s * 0.05f, s * 1.3f, s * 1.3f, 0, tint, flip);
         return;
     }
     if (p->kind == KND_MECH) {
@@ -779,7 +779,8 @@ static void draw_item(int i) {
 void render_world(Camera2D cam) {
     ensure_map_tex();
     if (texDirty) upload_map();
-    if (++lightFrame % 6 == 1 || lightDirty) upload_light();
+    static float lastSky = -1;
+    if (++lightFrame % 6 == 1 || lightDirty || fabsf(lastSky - SKYGLOW) > 0.01f) { upload_light(); lastSky = SKYGLOW; }
     float tsec = realTime;
     BeginMode2D(cam);
     BeginShaderMode(TERRAIN_SHADER);
@@ -997,6 +998,11 @@ void render_world_overlays(Camera2D cam) {
         flashT -= GetFrameTime();
     }
     (void)cam;
+}
+
+void render_settle(void) {
+    mote_tick(30);
+    flashT = 0;
 }
 
 void render_unload(void) {

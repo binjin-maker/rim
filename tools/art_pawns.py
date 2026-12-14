@@ -225,7 +225,7 @@ def hair_shape(c, style, view, rnd):
 
 
 def draw_hair(style, view):
-    rnd = random.Random(hash((style, view)) & 0xffff)
+    rnd = random.Random(shash((style, view)) & 0xffff)
     s, c = surf(CW, CW)
     cx, cy = CX + (2 if view == 1 else 0), HEAD_CY
     if style == 'ponytail' or style == 'bun':

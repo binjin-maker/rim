@@ -81,13 +81,15 @@ def branch(c, x, y, ang, ln, w, depth, rnd, colr):
 def tree(kind, bare=False):
     W, H = 128, 176
     if kind in ('poplar', 'cypress'):
-        W = 96
+        W, H = 124, 212
+    if kind == 'palm':
+        W = 164
     if kind in ('pincushion', 'agave'):
         W, H = 64, 64
     if kind == 'bamboo':
-        W, H = 96, 176
+        W, H = 124, 176
     s, c = surf(W, H)
-    rnd = random.Random(hash(kind) & 0xffff)
+    rnd = random.Random(shash(kind) & 0xffff)
     bx = W / 2
     gy = H - 10
     bark = {'birch': (226, 222, 212), 'palm': (150, 120, 84), 'saguaro': (90, 140, 70)}.get(kind, (112, 82, 56))
@@ -306,7 +308,7 @@ def grass(variant, tall=False):
 
 def bush(kind, variant=0):
     s, c = surf(80, 80)
-    rnd = random.Random(hash(kind) + variant * 7)
+    rnd = random.Random(shash(kind) + variant * 7)
     base = {'bush': (80, 116, 52), 'berry': (74, 108, 56), 'berry_empty': (74, 108, 56), 'bramble': (110, 104, 62),
             'desertshrub': (138, 136, 80), 'moss': (96, 120, 76), 'sunfruit': (96, 132, 64), 'mendroot': (88, 132, 70)}[kind]
     if kind == 'bramble':
@@ -352,7 +354,7 @@ def bush(kind, variant=0):
 
 def crop(kind):
     s, c = surf(64, 80)
-    rnd = random.Random(hash(kind) & 0xfff)
+    rnd = random.Random(shash(kind) & 0xfff)
     if kind == 'rice':
         for i in range(7):
             x = 32 + (i - 3) * 6 + rnd.uniform(-2, 2)

@@ -369,6 +369,10 @@ void bld_finish(int b) {
         }
     if (d->flags & BF_FUEL) B->fuel = d->fuelCap * 0.0f;
     if (B->def == BD_DROPPOD || B->def == BD_SHIPCHUNK) B->fuel = 0;
+    if (B->faction == FAC_PLAYER && B->def != BD_DROPPOD && B->def != BD_SHIPCHUNK)
+        for (int y = B->y - 3; y < B->y + B->h + 3; y++)
+            for (int x = B->x - 3; x < B->x + B->w + 3; x++)
+                if (INB(x, y)) G->area[IDX(x, y)] |= AREA_HOME;
     pathDirty = roomsDirty = powerDirty = lightDirty = texDirty = 1;
     things_store_dirty();
 }

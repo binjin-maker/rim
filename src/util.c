@@ -76,7 +76,7 @@ const char *item_label(const Item *it) {
     if (it->def == IT_CORPSE) {
         if (it->corpse >= 0 && it->corpse < MAXPAWN) {
             const Pawn *p = &G->pawns[it->corpse];
-            const char *rot = it->rot > 2.5f * TICKS_DAY ? (it->rot > 10.0f * TICKS_DAY ? " (dessicated)" : " (rotting)") : "";
+            const char *rot = it->rot > 2.5f * TICKS_DAY ? (it->rot > 10.0f * TICKS_DAY ? " (desiccated)" : " (rotting)") : it->quality ? " (partly eaten)" : "";
             if (p->kind == KND_HUMAN) return tfmt("corpse of %s%s", pawn_name(p), rot);
             if (p->kind == KND_ANIMAL) return tfmt("%s corpse%s", SPECIES[p->species].name, rot);
             return tfmt("%s wreck", MECHS[p->species].name);

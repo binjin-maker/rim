@@ -138,6 +138,8 @@ int area_allowed(const Pawn *p, int t) {
     return (G->area[t] & AREA_BITS[clampi(p->areaMask, 0, 4)]) != 0;
 }
 
+static int pathFailUntil[MAXPAWN];
+
 int ai_path_to(Pawn *p, int tile, int adjacent) {
     int from = IDX(p->x, p->y);
     int me = pidx(p);
@@ -145,7 +147,6 @@ int ai_path_to(Pawn *p, int tile, int adjacent) {
     if (adjacent && abs(TX(from) - TX(tile)) <= 1 && abs(TY(from) - TY(tile)) <= 1 && from != tile) {
         if (adjacent != 2 || TX(from) == TX(tile) || TY(from) == TY(tile)) { p->plen = p->ppos = 0; pathGoal[me] = tile * 4 + adjacent; return 1; }
     }
-    static int pathFailUntil[MAXPAWN];
     if (pathFailUntil[me] > (int)G->tick + 200) pathFailUntil[me] = 0;
     if ((int)G->tick < pathFailUntil[me]) return 0;
     int fac = p->faction;
@@ -434,6 +435,21 @@ int carry_take(Pawn *p, int item, int count) {
 void eat_finish(Pawn *p, int item, int notable) {
     Item *it = &G->items[item];
     if (!it->used) return;
+    if (it->def == IT_CORPSE && it->corpse >= 0 && p->kind == KND_ANIMAL) {
+        Pawn *dead = &G->pawns[it->corpse];
+        float total = fmaxf(0.3f, (dead->kind == KND_ANIMAL ? SPECIES[dead->species].meat : 60) * ITEMS[IT_MEAT].nutrition);
+        float left = total * (1 - it->quality / 100.0f);
+        float cap = fmaxf(0.2f, SPECIES[p->species].size);
+        float e = fminf(left, fmaxf(0, 1.0f - p->food) * cap);
+        p->food = fminf(1, p->food + e / cap);
+        left -= e;
+        if (p->carry == item) p->carry = -1;
+        if (left <= total * 0.05f) {
+            item_destroy(item);
+            if (dead->dead) dead->used = 0;
+        } else it->quality = (uint8_t)clampi((int)((1 - left / total) * 100 + 0.5f), 1, 99);
+        return;
+    }
     float nutr = ITEMS[it->def].nutrition * it->count;
     if (it->def == IT_CORPSE) nutr = 0.6f;
     p->food = fminf(1.0f, p->food + nutr);
@@ -811,16 +827,18 @@ static void think_animal(Pawn *p) {
         if (start_flee(p, p->lastAttacker)) return;
     }
     if (p->food < 0.3f) {
-        if (S->predator && !p->tame) {
+        if (S->predator && !p->tame && (int)G->tick >= pathFailUntil[pidx(p)]) {
             if (start_eat(p, 0)) return;
             int prey = -1;
-            float bd = 1e9f;
+            float bd = 1e9f, bs = -1e9f;
             for (int i = 0; i < MAXPAWN; i++) {
                 Pawn *q = &G->pawns[i];
                 if (q == p || !q->used || q->dead || q->kind != KND_ANIMAL || q->tame) continue;
                 if (q->bodySize > p->bodySize * 1.5f || q->species == p->species) continue;
                 float d = dist_t(t, pawn_tile(q));
-                if (d < bd && d < 40 && map_reachable(t, pawn_tile(q))) { bd = d; prey = i; }
+                if (d >= 40) continue;
+                float sc = fminf(q->bodySize, p->bodySize * 1.2f) * 40 - d - (q->bodySize < p->bodySize * 0.35f ? 15 : 0);
+                if (sc > bs && map_reachable(t, pawn_tile(q))) { bs = sc; bd = d; prey = i; }
             }
             static int lastHumanHunt = -999999;
             if (lastHumanHunt > (int)G->tick) lastHumanHunt = -999999;
@@ -891,6 +909,48 @@ static int patient_think(Pawn *p) {
     return 1;
 }
 
+static float apparel_score(const Pawn *p, const Item *it) {
+    const ApparelDef *A = &APPAREL[it->def];
+    float sf = (A->stuffCats & SC_FABRIC) && it->stuff ? STUFF[it->stuff].insCold : 1.0f;
+    if (sf <= 0) sf = 1;
+    float season = season_temp(G->tick - (G->tick % TICKS_DAY) + TICKS_DAY / 2);
+    float coldNeed = clampf((14 - season) / 14.0f, 0, 2.5f), heatNeed = clampf((season - 26) / 10.0f, 0, 2);
+    float s = 0.4f + (A->armorSharp + A->armorBlunt) * 0.6f + coldNeed * A->insCold * sf * 0.06f + heatNeed * A->insHeat * 0.08f;
+    s *= 0.55f + 0.45f * it->hp / 100.0f;
+    s *= 0.8f + it->quality * 0.07f;
+    (void)p;
+    return s;
+}
+
+static int optimize_apparel(Pawn *p) {
+    static int lastCheck[MAXPAWN];
+    int me = pidx(p);
+    if (lastCheck[me] > (int)G->tick) lastCheck[me] = 0;
+    if ((int)G->tick - lastCheck[me] < 3000) return 0;
+    lastCheck[me] = (int)G->tick;
+    int from = pawn_tile(p), best = -1;
+    float bestGain = 0.12f;
+    for (int i = 0; i < itemsHigh; i++) {
+        Item *it = &G->items[i];
+        if (!it->used || it->tile < 0 || it->forbidden || it->resv || G->fog[it->tile]) continue;
+        if (ITEMS[it->def].cat != IC_APPAREL || it->hp < 35) continue;
+        int slot = APPAREL[it->def].slot;
+        float cur = p->apparel[slot] >= 0 ? apparel_score(p, &G->items[p->apparel[slot]]) : 0;
+        float gain = apparel_score(p, it) - cur;
+        if (cur > 0 && gain < cur * 0.25f) continue;
+        gain -= dist_t(from, it->tile) * 0.004f;
+        if (gain <= bestGain) continue;
+        if (!map_reachable(from, it->tile) || !area_allowed(p, it->tile) || ai_ignored(p, it->tile)) continue;
+        bestGain = gain;
+        best = i;
+    }
+    if (best < 0) return 0;
+    job_set(p, JB_WEAR, tfmt("Putting on %s.", ITEMS[G->items[best].def].name));
+    if (!ri(p, best)) { p->job.type = JB_NONE; return 0; }
+    p->job.thA = best;
+    return 1;
+}
+
 static void think_human(Pawn *p) {
     int t = pawn_tile(p);
     if (p->prisoner) { think_prisoner(p); return; }
@@ -913,6 +973,7 @@ static void think_human(Pawn *p) {
         if (p->rest < 0.28f) { start_sleep(p, 0); return; }
         if (p->joy < 0.3f && start_joy(p)) return;
     }
+    if (sch != SCH_SLEEP && optimize_apparel(p)) return;
     if (sch != SCH_JOY && sch != SCH_SLEEP && work_find(p)) { p->idleT = 0; return; }
     if (sch == SCH_JOY && start_joy(p)) return;
     p->idleT += 1;

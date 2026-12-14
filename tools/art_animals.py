@@ -254,10 +254,20 @@ def tail(c, sp, x, y, hr, S, view):
             fs(c, (250, 250, 248), 1.2)
 
 
+PADK = 1.3
+
+
+def padded(S):
+    CS = int(round(S * PADK))
+    s, c = surf(CS, CS)
+    c.translate((CS - S) / 2.0, (CS - S) / 2.0)
+    return s, c
+
+
 def draw_animal(sp, view):
     S = int(sp['ds'] * PX)
-    s, c = surf(S, S)
-    rnd = random.Random(hash(sp['n']) & 0xfff)
+    s, c = padded(S)
+    rnd = random.Random(shash(sp['n']) & 0xfff)
     bx, by = S * 0.47, S * 0.5
     rx, ry = S * sp['bl'], S * sp['bh']
     legl = S * sp['ll']
@@ -399,7 +409,7 @@ def draw_animal(sp, view):
 
 def draw_chicken(view):
     S = 52
-    s, c = surf(S, S)
+    s, c = padded(S)
     cx, cy = S * 0.5, S * 0.55
     wc = (242, 238, 228)
     for sx in (-1, 1) if view != 1 else (0,):
@@ -444,7 +454,7 @@ def draw_chicken(view):
 
 def draw_tortoise(view):
     S = 64
-    s, c = surf(S, S)
+    s, c = padded(S)
     cx, cy = S * 0.5, S * 0.56
     sk = (130, 120, 84)
     sh = (110, 118, 70)

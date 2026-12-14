@@ -27,6 +27,7 @@ static void sim(int ticks) {
     double t0 = GetTime();
     for (int i = 0; i < ticks; i++) game_tick();
     double dt = GetTime() - t0;
+    render_settle();
     printf("sim %d ticks in %.2fs (%.3f ms/tick) day %d hour %d\n", ticks, dt, dt * 1000 / ticks, (int)(G->tick / TICKS_DAY), hour_of(G->tick));
     fflush(stdout);
 }
@@ -77,7 +78,10 @@ static void report(void) {
             if (G->blds[b].state == BS_DONE) done++;
             else bp++;
         }
-    printf("  buildings done %d pending %d, items wealth %d, letters %d\n", done, bp, G->wealthItems, G->nletters);
+    int rb = 0, ru = 0;
+    for (int t = 0; t < G->W * G->H; t++)
+        if (G->roof[t] == ROOF_BUILT) { rb++; if (!map_roof_supported(t)) ru++; }
+    printf("  buildings done %d pending %d, items wealth %d, letters %d, roofs %d unsupported %d\n", done, bp, G->wealthItems, G->nletters, rb, ru);
     static int seenL;
     for (; seenL < G->nletters; seenL++) printf("  LETTER: %s -- %.120s\n", G->letters[seenL].title, G->letters[seenL].text);
     static int seenLog;
@@ -138,8 +142,6 @@ static void setup_colony(void) {
     place(BD_DOOR, ST_WOOD, bx + 8, by + 3, 0);
     for (int k = 0; k < 3; k++) place(BD_BED, ST_WOOD, bx + 1 + k * 2, by + 1, 0);
     place(BD_TORCH, 0, bx + 7, by + 1, 0);
-    for (int y = by; y <= by + 6; y++)
-        for (int x = bx; x <= bx + 8; x++) G->area[IDX(x, y)] |= AREA_ROOF;
     int c = place(BD_CAMPFIRE, 0, bx + 11, by + 3, 0);
     if (c >= 0) bill_create(c, RC_MEAL_SIMPLE);
     int bs = place(BD_BUTCHERSPOT, 0, bx + 11, by + 6, 0);
@@ -220,6 +222,11 @@ void shots_run(void) {
     shot("07_midday");
     int c = first_colonist();
     if (c >= 0) {
+        CAM.target = (Vector2){G->pawns[c].fx, G->pawns[c].fy};
+        CAM.zoom = 120;
+        shot("07b_closeup");
+        CAM.zoom = 52;
+        CAM.target = (Vector2){TX(G->startTile) + 6.0f, TY(G->startTile) + 1.0f};
         ui_select_pawn(c);
         inspTab = 0;
         frames(2);
