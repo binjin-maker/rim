@@ -1,0 +1,6 @@
+build/
+deps/
+shots/
+*.o
+*.pdb
+__pycache__/
